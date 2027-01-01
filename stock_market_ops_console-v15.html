@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>주식 미니게임 운영 콘솔</title>
+<style>
+:root{--bg:#f4f6fb;--panel:#fff;--ink:#172033;--muted:#68738a;--line:#e4e8f0;--blue:#315efb;--red:#e34d59;--green:#15966b;--gold:#a36b00}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif}
+header{background:#111b35;color:white;padding:24px max(20px,calc((100% - 1180px)/2));display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}
+header h1{margin:0;font-size:23px}header p{margin:5px 0 0;color:#bdc8e3;font-size:13px}
+main{max-width:1180px;margin:22px auto;padding:0 16px 50px}.topstats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.stat,.panel,.stock{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 3px 12px #1c2d5010}
+.stat small{color:var(--muted)}.stat strong{display:block;font-size:22px;margin-top:6px}
+.tabs{display:flex;gap:7px;flex-wrap:wrap;margin:15px 0}.tab{border:1px solid var(--line);background:#fff;border-radius:9px;padding:10px 14px;cursor:pointer;font-weight:650}.tab.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.view{display:none}.view.active{display:block}.stocks{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.stockhead{display:flex;justify-content:space-between;gap:10px;align-items:center}.stock h3{margin:0;font-size:17px}.price{font-size:25px;font-weight:800;margin:10px 0 2px}.muted{color:var(--muted);font-size:13px}.positive{color:var(--red)}.negative{color:var(--blue)}
+.actions{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:12px}.btn{border:0;border-radius:8px;padding:9px 12px;cursor:pointer;font-weight:650;background:#eaf0ff;color:#244bd3}.btn.primary{background:var(--blue);color:#fff}.btn.danger{background:#fff0f0;color:#c53642}.btn.gray{background:#edf0f5;color:#465168}.btn:disabled{opacity:.4;cursor:not-allowed}
+input,select,textarea{font:inherit;border:1px solid #d6dce8;border-radius:8px;padding:9px;background:#fff;color:var(--ink);max-width:100%}input[type=number]{width:95px}textarea{width:100%;min-height:80px;resize:vertical}
+label{display:block;font-size:13px;font-weight:650;color:#4c5870;margin:8px 0 5px}.gridform{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.field{min-width:0}
+.rule{border:1px solid var(--line);border-radius:10px;padding:12px;margin:9px 0;background:#fff}.rule strong{display:block}.rule small{color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:650}
+.sectiontitle{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}.sectiontitle h2{margin:0;font-size:19px}
+.notice{background:#fff8e7;border:1px solid #f1dfae;padding:12px;border-radius:10px;color:#72500c;font-size:13px;margin-bottom:12px}
+.pill{font-size:11px;border-radius:20px;padding:4px 8px;background:#eef2ff;color:#3152c7}.dead{opacity:.55}
+.qty-input{width:68px;padding:7px 8px}
+.inline-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.badge-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.setup-overlay{position:fixed;inset:0;background:rgba(17,27,53,.65);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.setup-card{background:#fff;border-radius:16px;padding:24px;max-width:620px;width:100%;max-height:90vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.player-inputs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}
+.player-chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px}
+.pchip{border:1px solid var(--line);background:#f7f9ff;color:var(--ink);border-radius:999px;padding:8px 14px;cursor:pointer;font-weight:650;font-size:13px}
+.pchip.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.chart-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.chart-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 3px 12px #1c2d5010}
+.chart-card h3{margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.chart-legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted)}
+.legend-item{display:flex;align-items:center;gap:5px}
+.legend-dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.chart-svg{width:100%;height:auto;display:block}
+.hidden{display:none!important}
+footer{text-align:center;color:var(--muted);font-size:12px;margin-top:25px}
+.print-only-title{display:none}
+@media(max-width:720px){
+ body{font-size:15px;-webkit-text-size-adjust:100%}
+ header{padding:16px 14px;flex-direction:column;align-items:stretch;gap:10px}
+ header h1{font-size:19px}
+ header .actions{width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+ header .actions .btn{padding:9px 6px;font-size:12px;text-align:center}
+ main{margin:12px auto;padding:0 10px 44px}
+ .topstats{grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+ .stat{padding:12px}
+ .stat strong{font-size:18px}
+ .tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;gap:6px;padding-bottom:4px;margin:10px 0 14px}
+ .tabs::-webkit-scrollbar{display:none}
+ .tab{flex:0 0 auto;white-space:nowrap;padding:9px 12px;font-size:13px}
+ .stocks,.chart-grid{grid-template-columns:1fr;gap:10px}
+ .stock,.panel,.chart-card{padding:13px;border-radius:12px}
+ .price{font-size:22px}
+ .gridform{grid-template-columns:1fr;gap:8px}
+ .player-inputs{grid-template-columns:1fr}
+ .setup-card{padding:18px;border-radius:14px}
+ .inline-row{gap:6px}
+ .inline-row input[type=text],.inline-row input[type=number]{flex:1 1 110px;min-width:0;width:auto}
+ .actions{gap:6px}
+ .actions .btn{min-height:38px}
+ .qty-input{width:58px;min-height:38px}
+ .pchip{padding:7px 11px;font-size:12px}
+ table{font-size:13px}
+ th,td{padding:8px 6px;white-space:nowrap}
+ th:nth-child(3),td:nth-child(3){white-space:normal;min-width:140px}
+ textarea{min-height:170px;font-size:13px}
+}
+@media print{
+ @page{size:A4 portrait;margin:12mm}
+ body{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ header,.topstats,.tabs,footer,.setup-overlay,.no-print,.view:not(#charts){display:none!important}
+ main{max-width:100%!important;margin:0!important;padding:0!important}
+ #charts{display:block!important}
+ .print-only-title{display:block!important;margin:0 0 10px;padding-bottom:8px;border-bottom:2px solid #111b35}
+ .print-only-title h1{margin:0;font-size:18px;color:#111b35}
+ .print-only-title p{margin:4px 0 0;font-size:12px;color:#68738a}
+ .panel,.chart-card{box-shadow:none!important;border:1px solid #d6dce8!important;break-inside:avoid;page-break-inside:avoid}
+ .chart-grid{grid-template-columns:repeat(2,1fr)!important;gap:10px!important}
+ .sectiontitle{margin:10px 0 8px!important;break-after:avoid;page-break-after:avoid}
+ .sectiontitle h2{font-size:15px!important}
+}
+</style></head>
+<body>
+<div id="setupOverlay" class="setup-overlay">
+ <div class="setup-card">
+  <h2 style="margin:0 0 6px">🎮 게임 시작 설정</h2>
+  <p class="muted" style="margin:0 0 14px">참가자(조) 인원수와 이름, 초기 보유 현금을 설정하세요.</p>
+  <div class="inline-row">
+   <div>
+    <label style="margin-top:0">참가자 인원수</label>
+    <input id="setupCount" type="number" min="1" max="20" value="4" onchange="buildPlayerInputs()">
+   </div>
+   <div>
+    <label style="margin-top:0">1인당 초기 현금 (원)</label>
+    <input id="setupCash" type="number" min="0" value="120" style="width:130px">
+   </div>
+   <div style="align-self:flex-end">
+    <button class="btn gray" onclick="buildPlayerInputs()">입력칸 갱신</button>
+   </div>
+  </div>
+  <label>참가자 이름</label>
+  <div id="playerInputs" class="player-inputs"></div>
+  <div class="actions" style="justify-content:flex-end;margin-top:16px">
+   <button class="btn primary" onclick="startGame()">운영 시작하기</button>
+  </div>
+ </div>
+</div>
+
+<header>
+ <div><h1>📋 주식 미니게임 운영 콘솔</h1><p>오프라인 주식 매매 접수·정산 및 연도별 주가 규칙 운영용</p></div>
+ <div class="actions" style="margin-top:0">
+  <button class="btn gray" onclick="openSetupModal()">참가자 재설정</button>
+  <button class="btn" onclick="exportSummary()">정산 요약 복사</button>
+  <button class="btn danger" onclick="resetGame()">게임 초기화</button>
+ </div>
+</header>
+<main>
+<div class="topstats">
+ <div class="stat"><small>현재 연도 / 차수</small><strong id="yearStat">2027년 · 1년차</strong></div>
+ <div class="stat"><small>선택된 참가자 현금</small><strong id="cashStat">0원</strong></div>
+ <div class="stat"><small>이번 연도 거래 수량</small><strong id="tradeStat">0주</strong></div>
+ <div class="stat"><small>시장 총 잔여 매물</small><strong id="supplyStat">96주</strong></div>
+</div>
+<div class="tabs">
+ <button class="tab active" data-tab="market">매매 접수 / 시장</button>
+ <button class="tab" data-tab="charts">주가 그래프</button>
+ <button class="tab" data-tab="players">참가자 장부 · 현금</button>
+ <button class="tab" data-tab="rules">규칙 편집</button>
+ <button class="tab" data-tab="ruleText">규칙 설명 / O 변환</button>
+ <button class="tab" data-tab="history">거래 · 진행 기록</button>
+</div>
+<section id="market" class="view active">
+ <div class="panel" style="margin-bottom:14px">
+  <div class="sectiontitle" style="margin-bottom:8px"><h2>거래할 참가자 선택</h2><span class="pill" id="activePlayerBadge">선택 없음</span></div>
+  <div id="playerChips" class="player-chips"></div>
+  <div class="inline-row" style="margin-bottom:0">
+   <span class="muted">선택 참가자 현금 조정:</span>
+   <input id="quickCashDelta" type="number" value="10" style="width:90px">
+   <button class="btn gray" onclick="adjustActiveCash(1)">+ 추가</button>
+   <button class="btn gray" onclick="adjustActiveCash(-1)">- 차감</button>
+   <span id="activePlayerHoldings" class="muted"></span>
+  </div>
+ </div>
+ <div class="sectiontitle"><h2>종목 현황 및 매매 접수</h2><button class="btn primary" onclick="advanceYear()">다음 연도 정산</button></div>
+ <div id="stocks" class="stocks"></div>
+</section>
+<section id="charts" class="view">
+ <div class="print-only-title">
+  <h1>주식 미니게임 주가 그래프 리포트</h1>
+  <p id="printSubtitle">기준 연도: 2027년 · 전체 8개 종목 주가 추이 및 개별 그래프</p>
+ </div>
+ <div class="sectiontitle">
+  <h2>전체 8개 종목 주가 추이</h2>
+  <div class="actions no-print" style="margin-top:0">
+   <span class="pill">가로축: 연도 · 세로축: 금액(원)</span>
+   <button class="btn primary" onclick="printChartsPDF()">📄 전체 그래프 PDF 저장</button>
+  </div>
+ </div>
+ <div class="panel" style="margin-bottom:14px">
+  <div id="allStocksChart"></div>
+  <div id="allStocksLegend" class="chart-legend"></div>
+ </div>
+ <div class="sectiontitle"><h2>종목별 개별 주가 그래프</h2></div>
+ <div id="individualCharts" class="chart-grid"></div>
+</section>
+<section id="players" class="view">
+ <div class="sectiontitle"><h2>참가자별 현금 · 보유 주식 장부</h2><button class="btn primary" onclick="addSinglePlayer()">+ 참가자 추가</button></div>
+ <div class="panel" style="overflow-x:auto">
+  <table>
+   <thead><tr><th>참가자</th><th>보유 현금 (직접 수정)</th><th>보유 주식</th><th>주식 평가액</th><th>총 자산</th></tr></thead>
+   <tbody id="playerTableBody"></tbody>
+  </table>
+ </div>
+</section>
+<section id="rules" class="view">
+ <div class="sectiontitle"><h2>규칙 편집기</h2><button class="btn primary" onclick="addRule()">+ 규칙 추가</button></div>
+ <div class="notice">연도 정산 버튼을 누를 때 기본규칙 → 추가규칙 → 공통규칙 순서로 적용됩니다. 비활성화된 규칙은 계산에서 제외됩니다.</div>
+ <div class="panel" style="margin-bottom:14px">
+  <h3 style="margin:0 0 8px">공통 설정: 상장폐지 기준 금액</h3>
+  <div class="inline-row" style="margin-bottom:0">
+   <span class="muted">주가 초과 시 상장폐지(0원 처리):</span>
+   <input id="delistThresholdInput" type="number" min="1" value="50" style="width:95px">
+   <span class="muted">원 초과</span>
+   <button class="btn primary" onclick="saveDelistThreshold()">기준 저장</button>
+   <span id="delistThresholdStatus" class="pill">현재: 50원 초과 시 상장폐지</span>
+  </div>
+ </div>
+ <div class="panel" style="margin-bottom:14px">
+  <h3 style="margin:0 0 8px">공통 설정: 배당금 지급 (주식개수당 n원)</h3>
+  <div class="inline-row">
+   <span class="muted">지급 연도:</span>
+   <input id="dividendYearInput" type="number" min="2027" max="2033" value="2031" style="width:88px">
+   <span class="muted">년 · 주식개수당 배당금:</span>
+   <input id="dividendPerShareInput" type="number" min="0" value="1" style="width:88px">
+   <span class="muted">원 (기본 1원)</span>
+   <label style="display:inline-flex;align-items:center;gap:4px;margin:0;cursor:pointer">
+    <input id="dividendEnabledInput" type="checkbox" checked> 지급 사용
+   </label>
+   <button class="btn primary" onclick="saveDividendSettings()">배당금 저장</button>
+   <button class="btn" onclick="addDividendSchedule()">+ 배당 연도 추가</button>
+   <span id="dividendStatus" class="pill">현재: 2031년 · 주당 1원</span>
+  </div>
+  <div id="dividendSchedulesList" class="badge-row" style="margin-top:6px"></div>
+ </div>
+ <div class="panel" style="margin-bottom:14px">
+  <h3 style="margin:0 0 8px">연도별 일괄 등락 추가 (공통규칙)</h3>
+  <div class="inline-row" style="margin-bottom:0">
+   <span class="muted">적용 연도:</span>
+   <input id="yrRuleYear" type="number" min="2027" max="2033" value="2031" style="width:88px">
+   <span class="muted">년 · 변동 금액:</span>
+   <input id="yrRuleEffect" type="number" value="-5" style="width:88px">
+   <span class="muted">원 (상승 +, 하락 -)</span>
+   <input id="yrRuleNote" type="text" placeholder="메모 (선택, 예: 글로벌 침체)" style="width:180px">
+   <button class="btn primary" onclick="addYearCommonRule()">공통규칙에 추가</button>
+  </div>
+ </div>
+ <div id="ruleList"></div>
+ <div class="panel" id="ruleEditor" style="margin-top:14px">
+  <h3 id="editorTitle" style="margin-top:0">새 규칙 만들기</h3>
+  <div class="gridform">
+   <div class="field"><label>규칙 단계</label><select id="rStage"><option>기본규칙</option><option>추가규칙</option><option>공통규칙</option></select></div>
+   <div class="field"><label>대상 종목</label><select id="rTarget"></select></div>
+   <div class="field"><label>조건 종류</label><select id="rCond" onchange="conditionChanged()"><option value="always">항상 적용</option><option value="year">연도 범위</option><option value="market">대상 종목 시장 매물</option><option value="otherPrice">다른 종목 주가</option><option value="otherTrend">다른 종목 등락</option><option value="lowCount">10원 미만 종목 수</option><option value="holding">보유 주식 수</option><option value="extreme">최저/최고 주가 단독</option><option value="dividend">배당금 지급</option></select></div>
+   <div class="field" id="arg1wrap"><label id="arg1label">조건 값</label><select id="rArg1"></select></div>
+   <div class="field" id="arg2wrap"><label id="arg2label">비교</label><select id="rArg2"><option value="eq">같음</option><option value="gte">이상</option><option value="lte">이하</option><option value="odd">홀수</option><option value="even">짝수</option><option value="multiple">배수</option><option value="up">상승</option><option value="down">하락</option><option value="single">단독</option></select></div>
+   <div class="field"><label>변동 금액 (원)</label><input id="rEffect" type="number" value="5"></div>
+   <div class="field"><label>적용 시작 연도</label><input id="rStart" type="number" value="2027"></div>
+   <div class="field"><label>적용 종료 연도</label><input id="rEnd" type="number" value="2033"></div>
+   <div class="field"><label>조건 기준 숫자</label><input id="rValue" type="number" value="0"></div>
+  </div>
+  <div class="actions"><button class="btn primary" onclick="saveRule()">규칙 저장</button><button class="btn gray" onclick="clearEditor()">입력 초기화</button></div>
+  <small class="muted">조건 기준 숫자는 매물 수, 주가 비교값, 배수 등으로 사용됩니다.</small>
+ </div>
+</section>
+<section id="ruleText" class="view">
+ <div class="sectiontitle">
+  <h2>현재 규칙 설명 · 텍스트 추출</h2>
+  <div class="actions" style="margin-top:0">
+   <button class="btn primary" onclick="copyRuleText('plain')">원문 전체 복사</button>
+   <button class="btn gray" onclick="copyRuleText('masked')">O 변환본 전체 복사</button>
+  </div>
+ </div>
+ <div class="notice">활성화된 규칙만 기본규칙 → 추가규칙 → 공통규칙 순서로 문장화됩니다. 규칙 편집 탭에서 변경하면 즉시 반영됩니다.</div>
+ <div class="panel" style="margin-bottom:14px">
+  <div class="sectiontitle" style="margin-bottom:8px">
+   <h3 style="margin:0">1. 규칙 원문 (글로 풀어서 보기)</h3>
+   <button class="btn gray" onclick="copyRuleText('plain')">복사</button>
+  </div>
+  <textarea id="rulePlainText" readonly style="min-height:220px;line-height:1.6"></textarea>
+ </div>
+ <div class="panel">
+  <div class="sectiontitle" style="margin-bottom:8px">
+   <h3 style="margin:0">2. O 변환본 (모든 글자 → O)</h3>
+   <button class="btn gray" onclick="copyRuleText('masked')">복사</button>
+  </div>
+  <textarea id="ruleMaskedText" readonly style="min-height:220px;line-height:1.6"></textarea>
+ </div>
+</section>
+<section id="history" class="view">
+ <div class="sectiontitle"><h2>거래 · 진행 기록</h2><button class="btn gray" onclick="clearLogs()">기록 비우기</button></div>
+ <div class="panel"><div id="logs">아직 기록이 없습니다.</div></div>
+</section>
+<footer>관리자 오프라인 운영 데이터는 현재 사용 중인 브라우저에 저장됩니다.</footer>
+</main>
+<script>
+const names=['노아조선해양','불기둥디펜스','실로암바이오','바벨탑이엔씨','솔로몬에이아이','유월절손해보험','오병이어푸드','호산나모터스'];
+const colors=['#315efb','#e34d59','#15966b','#d97706','#7c3aed','#0891b2','#be185d','#475569'];
+let game, editing=null, rules=[];
+const stock=(name)=>({name,price:10,supply:12,delisted:false,yearTrades:0});
+function initialRules(){return [
+{id:1,stage:'기본규칙',target:names[0],cond:'market',arg1:'self',op:'even',value:0,effect:5,start:2027,end:2033,active:true,note:'매물 짝수면 상승'},
+{id:2,stage:'기본규칙',target:names[0],cond:'market',arg1:'self',op:'odd',value:0,effect:-5,start:2027,end:2033,active:true,note:'매물 홀수면 하락'},
+{id:3,stage:'기본규칙',target:names[1],cond:'market',arg1:'self',op:'lte',value:5,effect:10,start:2027,end:2033,active:true,note:'매물 5개 이하'},
+{id:4,stage:'기본규칙',target:names[1],cond:'market',arg1:'self',op:'gte',value:10,effect:-5,start:2027,end:2033,active:true,note:'매물 10개 이상'},
+{id:5,stage:'기본규칙',target:names[2],cond:'year',arg1:'2028-2030',op:'eq',value:0,effect:-5,start:2028,end:2030,active:true,note:'2028~2030년'},
+{id:6,stage:'기본규칙',target:names[2],cond:'year',arg1:'2031-2033',op:'eq',value:0,effect:5,start:2031,end:2033,active:true,note:'2031~2033년'},
+{id:7,stage:'기본규칙',target:names[3],cond:'market',arg1:'self',op:'odd',value:0,effect:5,start:2027,end:2033,active:true,note:'매물 홀수'},
+{id:8,stage:'기본규칙',target:names[3],cond:'market',arg1:'self',op:'even',value:0,effect:-5,start:2027,end:2033,active:true,note:'매물 짝수'},
+{id:9,stage:'기본규칙',target:names[4],cond:'year',arg1:'2028-2030',op:'eq',value:0,effect:5,start:2028,end:2030,active:true,note:'2028~2030년'},
+{id:10,stage:'기본규칙',target:names[4],cond:'year',arg1:'2031-2033',op:'eq',value:0,effect:-5,start:2031,end:2033,active:true,note:'2031~2033년'},
+{id:11,stage:'기본규칙',target:names[6],cond:'market',arg1:'self',op:'gte',value:10,effect:10,start:2027,end:2033,active:true,note:'매물 10개 이상'},
+{id:12,stage:'기본규칙',target:names[6],cond:'market',arg1:'self',op:'lte',value:7,effect:-5,start:2027,end:2033,active:true,note:'매물 7개 이하'},
+{id:13,stage:'기본규칙',target:names[7],cond:'year',arg1:'even',op:'eq',value:0,effect:-5,start:2027,end:2033,active:true,note:'짝수 연도'},
+{id:14,stage:'기본규칙',target:names[7],cond:'year',arg1:'odd',op:'eq',value:0,effect:-3,start:2027,end:2033,active:true,note:'홀수 연도'},
+{id:15,stage:'기본규칙',target:names[7],cond:'market',arg1:'self',op:'lte',value:2,effect:5,start:2027,end:2033,active:true,note:'매물 2개 이하'},
+{id:16,stage:'기본규칙',target:names[5],cond:'lowCount',arg1:'',op:'gte',value:2,effect:10,start:2027,end:2033,active:true,note:'10원 미만 종목 2개 이상'},
+{id:17,stage:'기본규칙',target:names[5],cond:'lowCount',arg1:'',op:'eq',value:0,effect:-5,start:2027,end:2033,active:true,note:'10원 미만 종목 없음'},
+{id:18,stage:'추가규칙',target:names[5],cond:'otherTrend',arg1:names[6],op:'up',value:0,effect:3,start:2027,end:2033,active:true,note:'오병이어푸드 상승'},
+{id:19,stage:'추가규칙',target:names[5],cond:'otherTrend',arg1:names[6],op:'down',value:0,effect:-3,start:2027,end:2033,active:true,note:'오병이어푸드 하락'},
+{id:20,stage:'추가규칙',target:names[0],cond:'otherTrend',arg1:names[1],op:'up',value:0,effect:3,start:2027,end:2033,active:true,note:'불기둥디펜스 상승'},
+{id:21,stage:'추가규칙',target:names[0],cond:'otherTrend',arg1:names[1],op:'down',value:0,effect:-3,start:2027,end:2033,active:true,note:'불기둥디펜스 하락'},
+{id:22,stage:'추가규칙',target:names[4],cond:'otherPrice',arg1:names[7],op:'multiple',value:3,effect:5,start:2027,end:2033,active:true,note:'호산나모터스 주가 3의 배수'},
+{id:23,stage:'추가규칙',target:names[2],cond:'otherPrice',arg1:names[3],op:'multiple',value:5,effect:10,start:2027,end:2033,active:true,note:'바벨탑이엔씨 주가 5의 배수'},
+{id:24,stage:'공통규칙',target:'전체',cond:'market',arg1:'self',op:'eq',value:1,effect:7,start:2027,end:2033,active:true,note:'매물 1개'},
+{id:25,stage:'공통규칙',target:'전체',cond:'market',arg1:'self',op:'eq',value:12,effect:-3,start:2027,end:2033,active:true,note:'매물 12개'},
+{id:26,stage:'공통규칙',target:'전체',cond:'extreme',arg1:'lowest',op:'single',value:0,effect:5,start:2027,end:2033,active:true,note:'최저 주가 단독'},
+{id:27,stage:'공통규칙',target:'전체',cond:'extreme',arg1:'highest',op:'single',value:0,effect:-5,start:2027,end:2033,active:true,note:'최고 주가 단독'},
+{id:28,stage:'공통규칙',target:'전체',cond:'year',arg1:'range',op:'eq',value:0,effect:-5,start:2032,end:2032,active:true,note:'2032년 전체 하락'},
+{id:29,stage:'공통규칙',target:'전체',cond:'dividend',arg1:'year',op:'perShare',value:1,effect:0,start:2031,end:2031,active:true,note:'2031년 주식개수당 1원 배당'}
+];}
+function initPriceHistory(){return [{year:2027,prices:Object.fromEntries(names.map(n=>[n,10]))}]}
+function fresh(){return {initialized:false,year:2027,defaultCash:120,delistThreshold:50,dividendYear:2031,dividendPerShare:1,dividendEnabled:true,dividendSchedules:[{year:2031,perShare:1,active:true}],players:[],activePlayerId:null,stocks:names.map(stock),priceHistory:initPriceHistory(),logs:[]}}
+function ensureHistory(){
+ if(!Array.isArray(game.priceHistory)||!game.priceHistory.length){
+  game.priceHistory=[{year:game.year||2027,prices:Object.fromEntries(game.stocks.map(s=>[s.name,s.delisted?0:s.price]))}];
+ }
+}
+function syncCurrentYearHistory(){
+ ensureHistory();
+ const idx=game.priceHistory.findIndex(h=>h.year===game.year);
+ const snap={year:game.year,prices:Object.fromEntries(game.stocks.map(s=>[s.name,s.delisted?0:s.price]))};
+ if(idx>=0)game.priceHistory[idx]=snap;
+ else{game.priceHistory.push(snap);game.priceHistory.sort((a,b)=>a.year-b.year);}
+}
+function load(){
+ try{
+  const raw=JSON.parse(localStorage.getItem('stockOpsGameV3'));
+  game=raw?{...fresh(),...raw}:fresh();
+  ensureHistory();
+  rules=JSON.parse(localStorage.getItem('stockOpsRulesV3'))||initialRules();
+ }catch(e){game=fresh();rules=initialRules()}
+}
+function persist(){
+ syncCurrentYearHistory();
+ localStorage.setItem('stockOpsGameV3',JSON.stringify(game));
+ localStorage.setItem('stockOpsRulesV3',JSON.stringify(rules));
+}
+function money(n){return Math.round(n)+'원'}
+function get(n){return game.stocks.find(s=>s.name===n)}
+function getActivePlayer(){return (game.players||[]).find(p=>p.id===game.activePlayerId)||null}
+function buildPlayerInputs(existing){
+ const countEl=document.getElementById('setupCount');
+ const count=Math.max(1,Math.min(20,parseInt(countEl.value,10)||4));
+ const wrap=document.getElementById('playerInputs');
+ const prevVals=Array.from(wrap.querySelectorAll('input')).map(i=>i.value);
+ let html='';
+ for(let i=0;i<count;i++){
+  const val=(existing&&existing[i]?existing[i].name:prevVals[i])||`참가자 ${i+1}`;
+  html+=`<input type="text" class="setup-pname" value="${val.replace(/"/g,'&quot;')}" placeholder="참가자 ${i+1} 이름">`;
+ }
+ wrap.innerHTML=html;
+}
+function openSetupModal(){
+ document.getElementById('setupCount').value=(game.players&&game.players.length)||4;
+ document.getElementById('setupCash').value=game.defaultCash!=null?game.defaultCash:120;
+ buildPlayerInputs(game.players&&game.players.length?game.players:null);
+ document.getElementById('setupOverlay').classList.remove('hidden');
+}
+function startGame(){
+ const inputs=Array.from(document.querySelectorAll('.setup-pname'));
+ const initCash=Math.max(0,parseInt(document.getElementById('setupCash').value,10)||0);
+ const namesList=inputs.map((inp,idx)=>inp.value.trim()||`참가자 ${idx+1}`);
+ const oldMap=Object.fromEntries((game.players||[]).map(p=>[p.name,p]));
+ game.players=namesList.map((name,idx)=>{
+  const existing=oldMap[name];
+  if(existing && game.initialized)return existing;
+  return {id:'p_'+Date.now()+'_'+idx,name,cash:initCash,holdings:{}};
+ });
+ game.defaultCash=initCash;
+ game.activePlayerId=game.players[0]?game.players[0].id:null;
+ game.initialized=true;
+ document.getElementById('setupOverlay').classList.add('hidden');
+ persist();render();
+}
+function selectPlayer(id){game.activePlayerId=id;persist();render()}
+function adjustActiveCash(sign){
+ const p=getActivePlayer();if(!p)return;
+ const delta=Math.abs(parseInt(document.getElementById('quickCashDelta').value,10)||0)*sign;
+ p.cash=Math.max(0,p.cash+delta);
+ game.logs.push(`${game.year}년 [현금 조정] ${p.name}: ${delta>=0?'+':''}${delta}원 → ${p.cash}원`);
+ persist();render();
+}
+function setPlayerCash(id,val){
+ const p=game.players.find(x=>x.id===id);if(!p)return;
+ p.cash=Math.max(0,parseInt(val,10)||0);
+ persist();render();
+}
+function addSinglePlayer(){
+ const name=prompt('추가할 참가자 이름을 입력하세요:',`참가자 ${game.players.length+1}`);
+ if(!name||!name.trim())return;
+ const initCash=game.defaultCash!=null?game.defaultCash:120;
+ const p={id:'p_'+Date.now(),name:name.trim(),cash:initCash,holdings:{}};
+ game.players.push(p);
+ if(!game.activePlayerId)game.activePlayerId=p.id;
+ persist();render();
+}
+function buildLineChartSVG(seriesList, options={}){
+ const W=options.width||820, H=options.height||300;
+ const padL=52, padR=22, padT=20, padB=38;
+ const years=game.priceHistory.map(h=>h.year);
+ const allVals=[];
+ seriesList.forEach(s=>s.values.forEach(v=>{if(Number.isFinite(v))allVals.push(v)}));
+ let minVal=Math.min(0, ...allVals);
+ let maxVal=Math.max(20, ...allVals);
+ maxVal=Math.ceil(maxVal/10)*10;
+ if(maxVal<=minVal)maxVal=minVal+10;
+
+ const plotW=W-padL-padR, plotH=H-padT-padB;
+ const xPos=(i)=>years.length===1?padL+plotW/2:padL+(plotW*i)/(years.length-1);
+ const yPos=(v)=>padT+plotH-((v-minVal)/(maxVal-minVal))*plotH;
+
+ let grid='';
+ const ticks=5;
+ for(let i=0;i<=ticks;i++){
+  const val=minVal+((maxVal-minVal)*i)/ticks;
+  const y=yPos(val);
+  grid+=`<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#e4e8f0" stroke-width="1"/>`;
+  grid+=`<text x="${padL-8}" y="${y+4}" text-anchor="end" font-size="11" fill="#68738a">${Math.round(val)}원</text>`;
+ }
+
+ let xLabels='';
+ years.forEach((yr,i)=>{
+  const x=xPos(i);
+  xLabels+=`<text x="${x}" y="${H-12}" text-anchor="middle" font-size="11" fill="#68738a">${yr}년</text>`;
+ });
+
+ let paths='';
+ seriesList.forEach(s=>{
+  const pts=s.values.map((v,i)=>`${xPos(i)},${yPos(v)}`).join(' ');
+  paths+=`<polyline fill="none" stroke="${s.color}" stroke-width="${options.strokeWidth||2.5}" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/>`;
+  s.values.forEach((v,i)=>{
+   paths+=`<circle cx="${xPos(i)}" cy="${yPos(v)}" r="${options.dotRadius||3.5}" fill="${s.color}"><title>${s.name} (${years[i]}년): ${Math.round(v)}원</title></circle>`;
+   if(options.showValueLabels){
+    paths+=`<text x="${xPos(i)}" y="${yPos(v)-9}" text-anchor="middle" font-size="10" fill="${s.color}" font-weight="600">${Math.round(v)}</text>`;
+   }
+  });
+ });
+
+ return `<svg viewBox="0 0 ${W} ${H}" class="chart-svg" role="img" aria-label="주가 추이 그래프">
+  <rect x="0" y="0" width="${W}" height="${H}" fill="#fff"/>
+  ${grid}
+  <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H-padB}" stroke="#9aa4b8" stroke-width="1.2"/>
+  <line x1="${padL}" y1="${H-padB}" x2="${W-padR}" y2="${H-padB}" stroke="#9aa4b8" stroke-width="1.2"/>
+  ${paths}
+  ${xLabels}
+ </svg>`;
+}
+function renderCharts(){
+ syncCurrentYearHistory();
+ const sub=document.getElementById('printSubtitle');
+ if(sub)sub.textContent=`기준 연도: ${game.year}년 (${game.year-2026}년차) · 전체 8개 종목 주가 추이 및 개별 그래프`;
+ const allSeries=names.map((n,idx)=>({
+  name:n,
+  color:colors[idx%colors.length],
+  values:game.priceHistory.map(h=>h.prices[n]!=null?h.prices[n]:10)
+ }));
+ document.getElementById('allStocksChart').innerHTML=buildLineChartSVG(allSeries,{width:920,height:320,strokeWidth:2.6,dotRadius:4});
+ document.getElementById('allStocksLegend').innerHTML=allSeries.map(s=>`<span class="legend-item"><span class="legend-dot" style="background:${s.color}"></span>${s.name}</span>`).join('');
+
+ document.getElementById('individualCharts').innerHTML=allSeries.map(s=>{
+  const st=get(s.name);
+  const curText=st.delisted?'0원 (상장폐지)':money(st.price);
+  const svg=buildLineChartSVG([s],{width:460,height:210,strokeWidth:2.8,dotRadius:4,showValueLabels:true});
+  return `<div class="chart-card"><h3><span><span class="legend-dot" style="background:${s.color};margin-right:6px"></span>${s.name}</span><span class="pill">${curText}</span></h3>${svg}</div>`;
+ }).join('');
+}
+function printChartsPDF(){
+ renderCharts();
+ const prevTitle=document.title;
+ document.title=`주식_주가그래프_${game.year}년`;
+ window.print();
+ setTimeout(()=>{document.title=prevTitle;},500);
+}
+function render(){
+ const activeP=getActivePlayer();
+ document.getElementById('yearStat').textContent=game.year+'년 · '+(game.year-2026)+'년차';
+ document.getElementById('cashStat').textContent=activeP?money(activeP.cash):'-';
+ const yearTrades=game.stocks.reduce((a,s)=>a+(s.yearTrades||0),0);
+ const totalSupply=game.stocks.reduce((a,s)=>a+(s.delisted?0:s.supply),0);
+ document.getElementById('tradeStat').textContent=yearTrades+'주';
+ document.getElementById('supplyStat').textContent=totalSupply+'주';
+
+ document.getElementById('activePlayerBadge').textContent=activeP?activeP.name:'선택 없음';
+ document.getElementById('playerChips').innerHTML=(game.players||[]).map(p=>
+  `<button class="pchip ${p.id===game.activePlayerId?'active':''}" onclick="selectPlayer('${p.id}')">${p.name} (${money(p.cash)})</button>`
+ ).join('')||'<span class="muted">참가자가 없습니다. 우측 상단 [참가자 재설정]을 눌러주세요.</span>';
+
+ if(activeP){
+  const held=names.map(n=>`${n} ${activeP.holdings[n]||0}주`).filter(x=>!x.endsWith(' 0주'));
+  document.getElementById('activePlayerHoldings').textContent=held.length?`보유: ${held.join(', ')}`:'보유 주식 없음';
+ }else{
+  document.getElementById('activePlayerHoldings').textContent='';
+ }
+
+ document.getElementById('stocks').innerHTML=game.stocks.map(s=>{
+  const owned=activeP?(activeP.holdings[s.name]||0):0;
+  return `
+  <article class="stock ${s.delisted?'dead':''}">
+   <div class="stockhead">
+    <h3>${s.name}</h3>
+    ${s.delisted?'<span class="pill">상장폐지</span>':'<span class="pill">시장 매물 '+s.supply+'주</span>'}
+   </div>
+   <div class="price">${s.delisted?'0원':money(s.price)}</div>
+   <div class="muted">${activeP?activeP.name+' 보유 '+owned+'주':'참가자를 선택하세요'} · 이번 연도 거래 ${s.yearTrades||0}주</div>
+   <div class="actions">
+    <input id="qty_${s.name}" class="qty-input" type="number" min="1" value="1" ${s.delisted?'disabled':''}>
+    <button class="btn primary" ${!activeP||s.delisted||s.supply<=0?'disabled':''} onclick="trade('${s.name}','buy')">매수 접수</button>
+    <button class="btn danger" ${!activeP||s.delisted||owned<=0?'disabled':''} onclick="trade('${s.name}','sell')">매도 접수</button>
+    ${s.delisted?`<button class="btn gray" onclick="restoreStock('${s.name}')">상장 복구</button>`:''}
+   </div>
+   <div class="badge-row">
+    <span class="muted">주가 조정:</span>
+    <button class="btn gray" style="padding:5px 8px;font-size:12px" onclick="adjustPrice('${s.name}',-5)">-5</button>
+    <button class="btn gray" style="padding:5px 8px;font-size:12px" onclick="adjustPrice('${s.name}',5)">+5</button>
+    <button class="btn gray" style="padding:5px 8px;font-size:12px" onclick="adjustSupply('${s.name}',-1)">매물 -1</button>
+    <button class="btn gray" style="padding:5px 8px;font-size:12px" onclick="adjustSupply('${s.name}',1)">매물 +1</button>
+   </div>
+  </article>`;
+ }).join('');
+
+ const tbody=document.getElementById('playerTableBody');
+ tbody.innerHTML=(game.players||[]).map(p=>{
+  const heldItems=names.map(n=>`${n} ${p.holdings[n]||0}주`).filter(x=>!x.endsWith(' 0주'));
+  const assetVal=game.stocks.reduce((acc,s)=>acc+(s.delisted?0:s.price*(p.holdings[s.name]||0)),0);
+  return `<tr>
+   <td><strong>${p.name}</strong></td>
+   <td><input type="number" value="${p.cash}" onchange="setPlayerCash('${p.id}',this.value)" style="width:100px"> 원</td>
+   <td>${heldItems.length?heldItems.join(', '):'없음'}</td>
+   <td>${money(assetVal)}</td>
+   <td><strong>${money(p.cash+assetVal)}</strong></td>
+  </tr>`;
+ }).join('')||'<tr><td colspan="5" class="muted">등록된 참가자가 없습니다.</td></tr>';
+
+ renderCharts();
+ renderRules();
+ renderRuleTexts();
+ document.getElementById('logs').innerHTML=game.logs.length?game.logs.slice().reverse().map(x=>`<div class="rule">${x}</div>`).join(''):'아직 기록이 없습니다.';
+}
+function trade(n,side){
+ const p=getActivePlayer();if(!p){alert('먼저 거래할 참가자를 선택해 주세요.');return;}
+ const s=get(n);if(!s||s.delisted)return;
+ const qtyEl=document.getElementById('qty_'+n);
+ const qty=Math.max(1,parseInt(qtyEl?qtyEl.value:'1',10)||1);
+ const totalCost=s.price*qty;
+ if(side==='buy'){
+  if(s.supply<qty){alert(`시장 매물이 부족합니다. (남은 매물: ${s.supply}주)`);return;}
+  if(p.cash<totalCost){alert(`${p.name}의 보유 현금이 부족합니다. (필요: ${totalCost}원 / 보유: ${p.cash}원)`);return;}
+  p.cash-=totalCost;
+  s.supply-=qty;
+  s.yearTrades=(s.yearTrades||0)+qty;
+  p.holdings[n]=(p.holdings[n]||0)+qty;
+  game.logs.push(`${game.year}년 [매수] ${p.name} · ${n} ${qty}주 (${totalCost}원, 잔여 현금 ${p.cash}원)`);
+ }else{
+  const owned=p.holdings[n]||0;
+  if(owned<qty){alert(`${p.name}의 보유 주식이 부족합니다. (보유: ${owned}주)`);return;}
+  p.cash+=totalCost;
+  s.supply+=qty;
+  s.yearTrades=(s.yearTrades||0)+qty;
+  p.holdings[n]=owned-qty;
+  game.logs.push(`${game.year}년 [매도] ${p.name} · ${n} ${qty}주 (+${totalCost}원, 잔여 현금 ${p.cash}원)`);
+ }
+ persist();render();
+}
+function adjustPrice(n,delta){const s=get(n);if(!s)return;s.price=Math.max(1,s.price+delta);game.logs.push(`${game.year}년 [수동 조정] ${n} 주가 ${delta>0?'+':''}${delta}원 → ${s.price}원`);persist();render()}
+function adjustSupply(n,delta){const s=get(n);if(!s)return;s.supply=Math.max(0,s.supply+delta);game.logs.push(`${game.year}년 [매물 조정] ${n} 매물 ${delta>0?'+':''}${delta}주 → ${s.supply}주`);persist();render()}
+function restoreStock(n){const s=get(n);if(!s)return;s.delisted=false;s.price=10;game.logs.push(`${game.year}년 [상장 복구] ${n} (기준가 10원)`);persist();render()}
+function test(r,s,prices,changes,lowCount){
+ let v,ref;const yr=game.year+1;
+ if(r.cond==='always')return true;
+ if(r.cond==='year'){if(r.arg1==='even')return yr%2===0;if(r.arg1==='odd')return yr%2===1;return yr>=r.start&&yr<=r.end}
+ if(r.cond==='market'){v=s.supply;if(s.name==='노아조선해양'&&v===0)return false;if(r.op==='odd')return v%2===1;if(r.op==='even')return v%2===0;return compare(v,r.op,r.value)}
+ if(r.cond==='lowCount')return compare(lowCount,r.op,r.value);
+ if(r.cond==='otherPrice'){ref=get(r.arg1);return !!ref&&!ref.delisted&&r.value!==0&&ref.price%r.value===0}
+ if(r.cond==='otherTrend'){return (changes[r.arg1]||0)===(r.op==='up'?1:-1)}
+ if(r.cond==='holding'){
+  const totalHeld=(game.players||[]).reduce((acc,p)=>acc+(p.holdings[s.name]||0),0);
+  return compare(totalHeld,r.op,r.value);
+ }
+ if(r.cond==='extreme'){let active=game.stocks.filter(x=>!x.delisted);let p=r.arg1==='lowest'?Math.min(...active.map(x=>x.price)):Math.max(...active.map(x=>x.price));return s.price===p&&active.filter(x=>x.price===p).length===1}
+ return false;
+}
+function compare(a,op,b){return op==='eq'?a===b:op==='gte'?a>=b:op==='lte'?a<=b:false}
+function advanceYear(){
+ if(game.year>=2033){alert('마지막 연도인 2033년입니다.');return}
+ let next=game.year+1;
+ let prev=Object.fromEntries(game.stocks.map(s=>[s.name,s.price]));
+ let changes={};
+ let stages=['기본규칙','추가규칙','공통규칙'];
+ for(let stage of stages){
+  let lowCount=game.stocks.filter(s=>!s.delisted&&s.price<10).length;
+  for(let s of game.stocks){
+   if(s.delisted)continue;
+   let delta=0;
+   for(let r of rules){
+    if(!r.active||r.stage!==stage||!(r.target==='전체'||r.target===s.name)||next<r.start||next>r.end)continue;
+    if(test(r,s,prev,changes,lowCount))delta+=r.effect;
+   }
+   s.price=Math.max(1,s.price+delta);
+   if(stage==='기본규칙')changes[s.name]=s.price>prev[s.name]?1:s.price<prev[s.name]?-1:0;
+  }
+ }
+ game.year=next;
+ game.stocks.forEach(s=>{
+  s.yearTrades=0;
+  const threshold=(game.delistThreshold!=null && Number.isFinite(Number(game.delistThreshold)))?Number(game.delistThreshold):50;
+  if(!s.delisted&&s.price>threshold){
+   const peakPrice=s.price;
+   s.delisted=true;
+   s.price=0;
+   game.logs.push(`${next}년: ${s.name} 상장폐지 (설정 기준 ${threshold}원 초과, 도달가 ${peakPrice}원 → 주가 0원 적용)`);
+  }
+ });
+ const divOn=(game.dividendEnabled!==false);
+ const divRule=rules.find(r=>r.cond==='dividend'||r.id===29);
+ const divRuleActive=divRule?divRule.active:true;
+ const schedules=getDividendSchedules();
+ const matchedSchedules=schedules.filter(sc=>sc.active!==false && Number(sc.year)===next && Number(sc.perShare)!==0);
+ if(divOn && divRuleActive && matchedSchedules.length && Array.isArray(game.players) && game.players.length){
+  matchedSchedules.forEach(sc=>{
+   const per=Number(sc.perShare);
+   const divLogs=[];
+   game.players.forEach(p=>{
+    const totalShares=game.stocks.reduce((acc,s)=>acc+(s.delisted?0:(p.holdings[s.name]||0)),0);
+    const payout=totalShares*per;
+    p.cash=Math.max(0,p.cash+payout);
+    divLogs.push(`${p.name} ${totalShares}주→+${payout}원`);
+   });
+   game.logs.push(`${next}년 [배당금 지급] 주당 ${per}원 (${divLogs.join(', ')})`);
+  });
+ }
+ const summary=game.stocks.map(s=>`${s.name} ${s.delisted?'상폐':s.price+'원'}`).join(' / ');
+ game.logs.push(`${next}년 정산 완료: ${summary}`);
+ persist();render();
+}
+function exportSummary(){
+ const lines=[`[${game.year}년 주식 미니게임 현황]`,...game.stocks.map(s=>`- ${s.name}: ${s.delisted?'0원 (상장폐지)':s.price+'원'} (잔여 매물 ${s.supply}주)`)];
+ if(game.players&&game.players.length){
+  lines.push('','[참가자 자산 현황]');
+  game.players.forEach(p=>{
+   const held=names.map(n=>`${n} ${p.holdings[n]||0}주`).filter(x=>!x.endsWith(' 0주'));
+   const asset=game.stocks.reduce((acc,s)=>acc+(s.delisted?0:s.price*(p.holdings[s.name]||0)),0);
+   lines.push(`- ${p.name}: 현금 ${p.cash}원 / 주식 ${asset}원 / 총자산 ${p.cash+asset}원 (${held.length?held.join(', '):'보유 없음'})`);
+  });
+ }
+ const text=lines.join('\n');
+ if(navigator.clipboard&&navigator.clipboard.writeText){
+  navigator.clipboard.writeText(text).then(()=>alert('정산 요약을 클립보드에 복사했습니다.')).catch(()=>prompt('아래 내용을 복사하세요:',text));
+ }else{prompt('아래 내용을 복사하세요:',text);}
+}
+function clearLogs(){if(!confirm('거래 및 진행 기록을 비울까요?'))return;game.logs=[];persist();render()}
+function saveDelistThreshold(){
+ const v=Math.max(1,parseInt(document.getElementById('delistThresholdInput').value,10)||50);
+ game.delistThreshold=v;
+ game.logs.push(`${game.year}년 [공통규칙 변경] 상장폐지 기준: ${v}원 초과 시 상장폐지(0원 처리)`);
+ persist();render();
+}
+function syncDividendRule(){
+ const dr=rules.find(r=>r.cond==='dividend'||r.id===29);
+ if(!dr)return;
+ dr.start=game.dividendYear!=null?game.dividendYear:2031;
+ dr.end=dr.start;
+ dr.value=game.dividendPerShare!=null?game.dividendPerShare:1;
+ dr.active=(game.dividendEnabled!==false);
+ dr.note=`${dr.start}년 주식개수당 ${dr.value}원 배당`;
+}
+function toggleDividendRule(id,checked){
+ const dr=rules.find(r=>r.id===id)||rules.find(r=>r.cond==='dividend');
+ if(dr)dr.active=checked;
+ game.dividendEnabled=checked;
+ persist();render();
+}
+function editDividendRule(){
+ const el=document.getElementById('dividendYearInput');
+ if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.focus();}
+}
+function getDividendSchedules(){
+ if(!Array.isArray(game.dividendSchedules)||!game.dividendSchedules.length){
+  game.dividendSchedules=[{
+   year:game.dividendYear!=null?Number(game.dividendYear):2031,
+   perShare:game.dividendPerShare!=null?Number(game.dividendPerShare):1,
+   active:game.dividendEnabled!==false
+  }];
+ }
+ return game.dividendSchedules;
+}
+function addDividendSchedule(){
+ const yr=parseInt(document.getElementById('dividendYearInput').value,10);
+ const per=parseInt(document.getElementById('dividendPerShareInput').value,10);
+ const enabled=!!document.getElementById('dividendEnabledInput').checked;
+ const targetYear=Number.isFinite(yr)?yr:2031;
+ const targetPer=Number.isFinite(per)?Math.max(0,per):1;
+ const schedules=getDividendSchedules();
+ const existing=schedules.find(sc=>Number(sc.year)===targetYear);
+ if(existing){
+  existing.perShare=targetPer;
+  existing.active=enabled;
+ }else{
+  schedules.push({year:targetYear,perShare:targetPer,active:enabled});
+  schedules.sort((a,b)=>a.year-b.year);
+ }
+ game.dividendYear=targetYear;
+ game.dividendPerShare=targetPer;
+ game.dividendEnabled=enabled;
+ syncDividendRule();
+ game.logs.push(`${game.year}년 [배당 연도 추가] ${targetYear}년 · 주당 ${targetPer}원`);
+ persist();render();
+}
+function removeDividendSchedule(year){
+ let schedules=getDividendSchedules().filter(sc=>Number(sc.year)!==Number(year));
+ if(!schedules.length){
+  schedules=[{year:2031,perShare:1,active:true}];
+ }
+ game.dividendSchedules=schedules;
+ game.dividendYear=schedules[0].year;
+ game.dividendPerShare=schedules[0].perShare;
+ syncDividendRule();
+ persist();render();
+}
+function saveDividendSettings(){
+ const yr=parseInt(document.getElementById('dividendYearInput').value,10);
+ const per=parseInt(document.getElementById('dividendPerShareInput').value,10);
+ const enabled=!!document.getElementById('dividendEnabledInput').checked;
+ game.dividendYear=Number.isFinite(yr)?yr:2031;
+ game.dividendPerShare=Number.isFinite(per)?Math.max(0,per):1;
+ game.dividendEnabled=enabled;
+ const schedules=getDividendSchedules();
+ const existing=schedules.find(sc=>Number(sc.year)===game.dividendYear);
+ if(existing){
+  existing.perShare=game.dividendPerShare;
+  existing.active=enabled;
+ }else{
+  schedules.push({year:game.dividendYear,perShare:game.dividendPerShare,active:enabled});
+  schedules.sort((a,b)=>a.year-b.year);
+ }
+ syncDividendRule();
+ game.logs.push(`${game.year}년 [배당금 설정] ${enabled?`${game.dividendYear}년 · 주식개수당 ${game.dividendPerShare}원`:'지급 비활성화'}`);
+ persist();render();
+}
+function addYearCommonRule(){
+ const yr=parseInt(document.getElementById('yrRuleYear').value,10);
+ const effect=parseInt(document.getElementById('yrRuleEffect').value,10);
+ const noteInput=document.getElementById('yrRuleNote').value.trim();
+ if(!Number.isFinite(yr)||!Number.isFinite(effect)||effect===0){alert('적용 연도와 0이 아닌 변동 금액을 입력해 주세요.');return;}
+ const signLabel=effect>0?`+${effect}원 상승`:`${effect}원 하락`;
+ rules.push({
+  id:Date.now(),
+  stage:'공통규칙',
+  target:'전체',
+  cond:'year',
+  arg1:'range',
+  op:'eq',
+  value:0,
+  effect:effect,
+  start:yr,
+  end:yr,
+  active:true,
+  note:noteInput||`${yr}년 전체 ${signLabel}`
+ });
+ document.getElementById('yrRuleNote').value='';
+ persist();render();
+}
+function renderRules(){
+ const th=(game.delistThreshold!=null?game.delistThreshold:50);
+ const thInp=document.getElementById('delistThresholdInput');
+ const thSt=document.getElementById('delistThresholdStatus');
+ if(thInp)thInp.value=th;
+ if(thSt)thSt.textContent=`현재: ${th}원 초과 시 상장폐지`;
+ const divYr=(game.dividendYear!=null?game.dividendYear:2031);
+ const divPer=(game.dividendPerShare!=null?game.dividendPerShare:1);
+ const divOn=(game.dividendEnabled!==false);
+ const dYrEl=document.getElementById('dividendYearInput');
+ const dPerEl=document.getElementById('dividendPerShareInput');
+ const dOnEl=document.getElementById('dividendEnabledInput');
+ const dStEl=document.getElementById('dividendStatus');
+ if(dYrEl)dYrEl.value=divYr;
+ if(dPerEl)dPerEl.value=divPer;
+ if(dOnEl)dOnEl.checked=divOn;
+ const schedules=getDividendSchedules();
+ if(dStEl)dStEl.textContent=divOn?`현재: ${schedules.map(sc=>`${sc.year}년(${sc.perShare}원)`).join(', ')}`:'현재: 지급 비활성화';
+ const dListEl=document.getElementById('dividendSchedulesList');
+ if(dListEl)dListEl.innerHTML=schedules.map(sc=>`<span class="pill">${sc.year}년 · 주당 ${sc.perShare}원 <button type="button" onclick="removeDividendSchedule(${sc.year})" style="border:0;background:none;color:inherit;font-weight:700;cursor:pointer;margin-left:4px">×</button></span>`).join('');
+ document.getElementById('ruleList').innerHTML=['기본규칙','추가규칙','공통규칙'].map(st=>`<div class="panel" style="margin-bottom:12px"><h3>${st}</h3>${rules.filter(r=>r.stage===st).map(r=>{
+ if(r.cond==='dividend'){
+  const dy=(game.dividendYear!=null?game.dividendYear:r.start);
+  const dp=(game.dividendPerShare!=null?game.dividendPerShare:(r.value||1));
+  const en=(r.active && game.dividendEnabled!==false);
+  return `<div class="rule"><div class="stockhead"><div><strong>${r.target} · ${dy}년 주식개수당 ${dp}원 배당</strong><small>공통규칙 · ${dy}년 · 주당 ${dp}원 지급</small></div><span><input type="checkbox" ${en?'checked':''} onchange="toggleDividendRule(${r.id},this.checked)"> 사용</span></div><div class="actions"><button class="btn gray" onclick="editDividendRule()">수정</button></div></div>`;
+ }
+ return `<div class="rule"><div class="stockhead"><div><strong>${r.target} · ${r.note||conditionName(r)}</strong><small>${conditionName(r)} · ${r.start}~${r.end}년 · ${r.effect>0?'+':''}${r.effect}원</small></div><span><input type="checkbox" ${r.active?'checked':''} onchange="toggleRule(${r.id},this.checked)"> 사용</span></div><div class="actions"><button class="btn gray" onclick="editRule(${r.id})">수정</button><button class="btn danger" onclick="deleteRule(${r.id})">삭제</button></div></div>`;
+}).join('')||'<p class="muted">등록된 규칙이 없습니다.</p>'}</div>`).join('');}
+function conditionName(r){return ({always:'항상 적용',year:'연도 조건',market:'시장 매물 조건',otherPrice:'다른 종목 주가 조건',otherTrend:'다른 종목 등락 조건',lowCount:'10원 미만 종목 수',holding:'보유 주식 수',extreme:'최저/최고 주가 단독',dividend:'배당금 지급'})[r.cond]||r.cond}
+function addRule(){editing=null;document.getElementById('editorTitle').textContent='새 규칙 만들기';clearEditor();document.getElementById('ruleEditor').scrollIntoView({behavior:'smooth'})}
+function clearEditor(){editing=null;['rStage','rTarget','rCond','rArg1','rArg2'].forEach(id=>document.getElementById(id).selectedIndex=0);document.getElementById('rEffect').value=5;document.getElementById('rStart').value=2027;document.getElementById('rEnd').value=2033;document.getElementById('rValue').value=0;conditionChanged()}
+function editRule(id){let r=rules.find(x=>x.id===id);if(!r)return;editing=id;document.getElementById('editorTitle').textContent='규칙 수정';['rStage','rTarget','rCond'].forEach((k,i)=>document.getElementById(k).value=[r.stage,r.target,r.cond][i]);conditionChanged();document.getElementById('rArg1').value=r.arg1;document.getElementById('rArg2').value=r.op;document.getElementById('rEffect').value=r.effect;document.getElementById('rStart').value=r.start;document.getElementById('rEnd').value=r.end;document.getElementById('rValue').value=r.value;document.getElementById('ruleEditor').scrollIntoView({behavior:'smooth'})}
+function saveRule(){let r={id:editing||Date.now(),stage:val('rStage'),target:val('rTarget'),cond:val('rCond'),arg1:val('rArg1'),op:val('rArg2'),effect:+val('rEffect'),start:+val('rStart'),end:+val('rEnd'),value:+val('rValue'),active:true,note:''};if(r.cond==='dividend'){r.stage='공통규칙';r.target='전체';r.arg1='year';r.op='perShare';r.effect=0;r.note=`${r.start===r.end?r.start+'년':r.start+'~'+r.end+'년'} 주식개수당 ${r.value}원 배당`;}if(r.start>r.end||!Number.isFinite(r.effect)){alert('입력값을 확인해 주세요.');return}if(editing){let i=rules.findIndex(x=>x.id===editing);r.active=rules[i].active;rules[i]=r}else rules.push(r);if(r.id===29){game.dividendYear=r.start;game.dividendPerShare=r.value;game.dividendEnabled=r.active;}persist();render();clearEditor()}
+function val(id){return document.getElementById(id).value}
+function toggleRule(id,v){let r=rules.find(x=>x.id===id);r.active=v;persist();render()}
+function deleteRule(id){if(confirm('이 규칙을 삭제할까요?')){rules=rules.filter(r=>r.id!==id);persist();render()}}
+function conditionChanged(){let c=val('rCond'),sel=document.getElementById('rArg1');let opts=c==='otherPrice'||c==='otherTrend'?names:c==='extreme'?['lowest','highest']:c==='year'?['range','even','odd','2028-2030','2031-2033']:c==='market'?['self']:[];sel.innerHTML=opts.map(x=>`<option value="${x}">${x}</option>`).join('');document.getElementById('arg1wrap').style.display=opts.length?'block':'none';document.getElementById('arg2wrap').style.display=['always','dividend'].includes(c)?'none':'block';document.getElementById('rArg2').innerHTML=(c==='market'||c==='holding'||c==='lowCount'?['eq','gte','lte','odd','even']:c==='otherTrend'?['up','down']:c==='otherPrice'?['multiple']:c==='extreme'?['single']:['eq']).map(x=>`<option value="${x}">${({eq:'같음',gte:'이상',lte:'이하',odd:'홀수',even:'짝수',up:'상승',down:'하락',multiple:'배수',single:'단독'})[x]}</option>`).join('');if(c==='dividend'){document.getElementById('rStage').value='공통규칙';document.getElementById('rTarget').value='전체';}}
+function effectPhrase(effect){
+ const abs=Math.abs(effect);
+ if(effect>0)return `${abs}원 상승한다`;
+ if(effect<0)return `${abs}원 하락한다`;
+ return '변동하지 않는다';
+}
+function singleRuleSentence(r){
+ const subj=r.target==='전체'?'모든 종목은':`${r.target}은(는)`;
+ const yearRange=(r.start===r.end)?`${r.start}년에`:`${r.start}~${r.end}년에`;
+ const eff=effectPhrase(r.effect);
+ if(r.cond==='always'){
+  return `${subj} ${yearRange} 항상 ${eff}.`;
+ }
+ if(r.cond==='year'){
+  if(r.arg1==='even')return `${subj} 짝수 연도에 ${eff}.`;
+  if(r.arg1==='odd')return `${subj} 홀수 연도에 ${eff}.`;
+  return `${subj} ${yearRange} ${eff}.`;
+ }
+ if(r.cond==='market'){
+  if(r.op==='even'){
+   if(r.target==='노아조선해양')return `${r.target}은(는) 시장에 매물 수가 없는 경우를 제외한 짝수 개이면 ${eff}.`;
+   return `${subj} 시장에 매물 수가 짝수 개이면 ${eff}.`;
+  }
+  if(r.op==='odd'){
+   if(r.target==='노아조선해양')return `${r.target}은(는) 시장에 매물 수가 홀수 개이면 ${eff}.`;
+   return `${subj} 시장에 매물 수가 홀수 개이면 ${eff}.`;
+  }
+  if(r.op==='eq')return `${subj} 시장에 매물 수가 ${r.value}개이면 ${eff}.`;
+  if(r.op==='gte')return `${subj} 시장에 매물 수가 ${r.value}개 이상이면 ${eff}.`;
+  if(r.op==='lte')return `${subj} 시장에 매물 수가 ${r.value}개 이하이면 ${eff}.`;
+ }
+ if(r.cond==='lowCount'){
+  if(r.op==='eq'&&r.value===0)return `${subj} 10원 미만 종목이 없으면 ${eff}.`;
+  if(r.op==='eq')return `${subj} 10원 미만 종목이 ${r.value}개이면 ${eff}.`;
+  if(r.op==='gte')return `${subj} 10원 미만 종목이 ${r.value}개 이상이면 ${eff}.`;
+  if(r.op==='lte')return `${subj} 10원 미만 종목이 ${r.value}개 이하이면 ${eff}.`;
+ }
+ if(r.cond==='otherPrice'){
+  return `${subj} ${r.arg1}의 주가가 ${r.value}의 배수이면 ${eff}.`;
+ }
+ if(r.cond==='otherTrend'){
+  const dir=r.op==='up'?'상승':'하락';
+  return `${subj} ${r.arg1}이(가) ${dir}하면 ${eff}.`;
+ }
+ if(r.cond==='holding'){
+  if(r.op==='eq')return `${subj} 총 보유 주식 수가 ${r.value}주이면 ${eff}.`;
+  if(r.op==='gte')return `${subj} 총 보유 주식 수가 ${r.value}주 이상이면 ${eff}.`;
+  if(r.op==='lte')return `${subj} 총 보유 주식 수가 ${r.value}주 이하이면 ${eff}.`;
+ }
+ if(r.cond==='extreme'){
+  const kind=r.arg1==='lowest'?'최저':'최고';
+  return `${subj} ${kind} 주가 단독 종목이면 ${eff}.`;
+ }
+ return `${subj} ${r.note||conditionName(r)} 조건일 때 ${eff}.`;
+}
+function maskToO(text){
+ const keepHeaders=['주식 기본규칙:','주식 추가규칙:','공통 적용규칙:'];
+ return text.split('\n').map(line=>{
+  const trimmed=line.trim();
+  if(!trimmed)return line;
+  if(keepHeaders.includes(trimmed))return line;
+  const m=line.match(/^(\s*\d+\.\s+)(.*)$/);
+  if(m){
+   return m[1]+m[2].replace(/[^\s.]/g,'O');
+  }
+  return line.replace(/[^\s.]/g,'O');
+ }).join('\n');
+}
+function buildAllRuleText(){
+ const th=(game.delistThreshold!=null?game.delistThreshold:50);
+ const basicLines=[
+  '1. 노아조선해양은 시장에 매물 수가 없는 경우를 제외한 짝수 개이면 5원 상승하고 홀수 개이면 5원 하락한다.',
+  '2. 솔로몬에이아이는 2028년부터 초반 3년은 5원 상승하고 2031년부터 후반 3년은 5원 하락한다.',
+  '3. 오병이어푸드는 시장에 매물 수가 10개 이상이면 10원 상승하고 7개 이하면 5원 하락한다.',
+  '4. 바벨탑이엔씨는 시장에 매물 수가 홀수 개이면 5원 상승하고 매물 수가 없는 경우를 제외한 짝수 개이면 5원 하락한다.',
+  '5. 유월절손해보험은 모든 주식 중 당해 기준 주가가 10원 미만인 주식이 2개 이상이면 10원 상승하고 한 개도 없으면 5원 하락한다.',
+  '6. 불기둥디펜스는 시장에 매물 수가 5개 이하면 10원 상승하고 10개 이상이면 5원 하락한다.',
+  '7. 실로암바이오는 2028년부터 초반 3년은 5원 하락하고 2031년부터 후반 3년은 5원 상승한다.',
+  '8. 호산나모터스는 짝수 년도에는 5원 하락하고 홀수 년도에는 3원 하락하며 시장에 매물 수가 2개 이하면 추가 5원 상승한다.'
+ ];
+ const addLines=[
+  '1. 유월절손해보험은 오병이어푸드가 상승하면 3원 추가 상승하고, 하락하면 3원 추가 하락한다.',
+  '2. 노아조선해양은 불기둥디펜스가 상승하면 3원 추가 상승하고, 하락하면 3원 추가 하락한다.',
+  '3. 솔로몬에이아이는 호산나모터스의 주가가 3의 배수이면 5원 상승한다.',
+  '4. 실로암바이오는 바벨탑이엔씨의 주가가 5의 배수이면 10원 상승한다.'
+ ];
+ const commonLines=[
+  '1. 모든 주식의 주가는 상장폐지가 되지 않으며 1원 밑으로 떨어지지 않는다.',
+  '2. 시장에 매물 수가 1개인 종목은 7원 추가 상승한다.',
+  '3. 시장에 매물 수가 12개인 종목은 3원 추가 하락한다.',
+  '4. 주가가 가장 낮은 주식이 단 한 개이면, 그 주식은 5원 추가 상승한다.',
+  '5. 주가가 가장 높은 주식이 단 한 개이면, 그 주식은 5원 추가 하락한다.',
+  '6. 2031년에 주식 개수만큼 배당금이 지급된다.',
+  '7. 2032년에는 모든 주식이 5원씩 하락한다.',
+  `8. 공통 적용규칙까지 계산된 최종 주가가 ${th}원을 초과하면 해당 주식은 주가조작으로 상장폐지 된다.`,
+  '9. 상장폐지된 주식의 명칭이 포함된 규칙은 상장폐지 이후로는 적용되지 않는다.'
+ ];
+ const customBasic=rules.filter(r=>r.active&&r.stage==='기본규칙'&&r.id>28);
+ const customAdd=rules.filter(r=>r.active&&r.stage==='추가규칙'&&r.id>28);
+ const customCommon=rules.filter(r=>r.active&&r.stage==='공통규칙'&&r.id>29);
+ customBasic.forEach(r=>basicLines.push(`${basicLines.length+1}. ${singleRuleSentence(r)}`));
+ customAdd.forEach(r=>addLines.push(`${addLines.length+1}. ${singleRuleSentence(r)}`));
+ customCommon.forEach(r=>commonLines.push(`${commonLines.length+1}. ${singleRuleSentence(r)}`));
+
+ return [
+  '주식 기본규칙:',
+  ...basicLines,
+  '',
+  '주식 추가규칙:',
+  ...addLines,
+  '',
+  '공통 적용규칙:',
+  ...commonLines
+ ].join('\n');
+}
+function renderRuleTexts(){
+ const plainEl=document.getElementById('rulePlainText');
+ const maskEl=document.getElementById('ruleMaskedText');
+ if(!plainEl||!maskEl)return;
+ const plain=buildAllRuleText();
+ plainEl.value=plain;
+ maskEl.value=maskToO(plain);
+}
+function copyRuleText(mode){
+ renderRuleTexts();
+ const el=document.getElementById(mode==='masked'?'ruleMaskedText':'rulePlainText');
+ const text=el?el.value:'';
+ if(navigator.clipboard&&navigator.clipboard.writeText){
+  navigator.clipboard.writeText(text).then(()=>alert(mode==='masked'?'O 변환본을 클립보드에 복사했습니다.':'규칙 원문을 클립보드에 복사했습니다.')).catch(()=>prompt('아래 내용을 복사하세요:',text));
+ }else{prompt('아래 내용을 복사하세요:',text);}
+}
+function setup(){document.getElementById('rTarget').innerHTML=['전체',...names].map(x=>`<option>${x}</option>`).join('');document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab,.view').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.getElementById(b.dataset.tab).classList.add('active');if(b.dataset.tab==='charts')renderCharts();if(b.dataset.tab==='ruleText')renderRuleTexts();});document.getElementById('rCond').onchange=conditionChanged;conditionChanged()}
+function resetGame(){if(!confirm('운영 장부, 기록, 편집한 규칙을 모두 초기화할까요?'))return;game=fresh();rules=initialRules();persist();openSetupModal();render()}
+load();setup();
+if(!game.initialized||!game.players||!game.players.length){openSetupModal();}else{document.getElementById('setupOverlay').classList.add('hidden');}
+render();
+</script></body></html>
